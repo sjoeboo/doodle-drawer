@@ -45,6 +45,7 @@ struct EditorView: View {
     @State private var showColors = false
     @State private var shared: SharedPicture?
     @State private var isClosing = false
+    @State private var confirmClear = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,6 +65,10 @@ struct EditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { model.saveInBackground() }
         }
+        .alert("Clear the whole page?", isPresented: $confirmClear) {
+            Button("Clear it", role: .destructive, action: model.clearAll)
+            Button("Keep drawing", role: .cancel) {}
+        } message: { Text("This wipes every layer. You can still tap Undo to get it back.") }
         .sheet(item: $shared) { ShareSheet(url: $0.url) }
         .alert("Oh no!", isPresented: Binding(get: { model.saveProblem != nil }, set: { if !$0 { model.dismissSaveProblem() } })) {
             Button("OK") {}
@@ -86,6 +91,7 @@ struct EditorView: View {
             BarButton("Redo", symbol: "arrow.uturn.forward", action: model.redo)
                 .disabled(!model.canRedo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
+            BarButton("Clear", symbol: "trash") { confirmClear = true }
             Spacer()
             BarButton("Paste", symbol: "doc.on.clipboard", action: model.paste)
                 .keyboardShortcut("v")

@@ -155,6 +155,51 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(e.fill(x: 1, y: 1, color: red))
     }
 
+    func testSparkleVariesButStillReadsAsTheChosenColour() {
+        for id in ["sparkle.metallic", "sparkle.glitter", "sparkle.shimmer"] {
+            let e = engine()
+            line(e, id, blue, size: 100, from: Point(60, 100), to: Point(240, 100))
+            var r = 0, b = 0, tones = Set<Pixel>()
+            for y in 80..<120 { for x in 80..<220 {
+                let p = e.activeLayer.bitmap[x, y]
+                r += Int(p & 255); b += Int((p >> 16) & 255); tones.insert(p)
+            } }
+            XCTAssertGreaterThan(tones.count, 100, id)
+            XCTAssertGreaterThan(b, r * 2, id)
+        }
+    }
+
+    func testWhiteSparkleShowsUpOnWhitePaper() {
+        for b in Brush.tips(for: .sparkle) where b.id != "sparkle.rainbow" {
+            let e = engine()
+            line(e, b.id, PaintColor(hex: 0xFFFFFF), size: 100, from: Point(60, 100), to: Point(240, 100))
+            var sum = 0
+            for y in 80..<120 { for x in 80..<220 { sum += Int(e.visibleColor(x: x, y: y)!.g) } }
+            XCTAssertLessThan(sum / (40 * 140), 225, b.id)
+        }
+    }
+
+    func testGoingOverSparkleAgainKeepsThePattern() {
+        let e = engine()
+        line(e, "sparkle.glitter", red, size: 60, from: Point(60, 100), to: Point(240, 100))
+        let first = e.activeLayer.bitmap[150, 100]
+        line(e, "sparkle.glitter", red, size: 60, from: Point(60, 100), to: Point(240, 100))
+        XCTAssertEqual(e.activeLayer.bitmap[150, 100], first)
+    }
+
+    func testClearAllIsOneUndoStep() {
+        let e = engine()
+        line(e, "pen.ball", red, from: Point(50, 50), to: Point(90, 50))
+        e.addLayer()
+        line(e, "pen.ball", blue, from: Point(50, 90), to: Point(90, 90))
+        let before = contents(e)
+        e.clearAll()
+        XCTAssertEqual(e.layers.count, 2)
+        XCTAssertTrue(contents(e).allSatisfy { $0.allSatisfy { $0 == 0 } })
+        e.undo()
+        XCTAssertEqual(contents(e), before)
+    }
+
     // MARK: Fill
 
     /// Draws a closed box outline from (60,40) to (240,160).

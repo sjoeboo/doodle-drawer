@@ -90,21 +90,3 @@ struct TipEvaluator {
         return feather <= 1 ? t : t * t * (3 - 2 * t)
     }
 }
-
-/// Coverage of a sparkle sprite, in unit coordinates (-1...1).
-@inline(__always) func spriteCoverage(_ sprite: Sprite, _ x: Float, _ y: Float, pixel: Float) -> Float {
-    switch sprite {
-    case .star:
-        // Astroid: |x|^(2/3) + |y|^(2/3) <= 1 gives the classic four-point twinkle.
-        let ax = abs(x), ay = abs(y)
-        let d = pow(ax, 0.5) + pow(ay, 0.5)
-        return clamp01((1 - d) / max(pixel, 0.05) * 0.7)
-    case .glitter:
-        return clamp01((1 - (abs(x) + abs(y))) / pixel)
-    case .heart:
-        // Heart curve x² + y² - |x|^⅔·y = 1, flipped because y points down.
-        let hx = x * 1.2, hy = -y * 1.2 + 0.1
-        let g = hx * hx + hy * hy - 1 - pow(abs(hx), 2.0 / 3.0) * hy
-        return clamp01(0.5 - g / (pixel * 2.4))
-    }
-}

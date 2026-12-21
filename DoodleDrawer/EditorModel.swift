@@ -142,7 +142,10 @@ final class EditorModel {
 
     func beginStroke(_ p: StrokePoint) -> Bool {
         guard let brush, requireVisibleLayer() else { return false }
-        if brush.effect == .color { rememberColor() }
+        switch brush.effect {
+        case .color, .sparkle: rememberColor()
+        case .erase, .smudge, .soften: break
+        }
         guard engine.beginStroke(brush: brush, color: color, size: size, opacity: opacity, at: p,
                                  seed: .random(in: 1...UInt64.max)) else { return false }
         onChange()
@@ -204,6 +207,14 @@ final class EditorModel {
     func deleteLayer(_ i: Int) { settle(); if engine.deleteLayer(i) { changed() } }
     func mergeDown(_ i: Int) { settle(); if engine.mergeDown(i) { changed() } }
     func clearLayer(_ i: Int) { settle(); engine.clearLayer(i); changed() }
+    func clearAll() {
+        // A piece being moved belongs to the page too, so it goes as well.
+        settle()
+        selection = nil
+        engine.clearAll()
+        changed()
+    }
+
     func moveLayer(from: Int, to: Int) { settle(); engine.moveLayer(from: from, to: to); changed() }
     func toggleLayer(_ i: Int) { settle(); engine.setVisible(!engine.layers[i].isVisible, layer: i); changed() }
 

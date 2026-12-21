@@ -257,6 +257,17 @@ public final class PaintEngine {
         commit()
     }
 
+    /// Wipes every layer as one undo step. The layers themselves stay.
+    public func clearAll() {
+        guard isIdle else { return }
+        begin()
+        for layer in layers {
+            willChange(layer, bounds)
+            layer.bitmap.pixels.update(repeating: 0, count: width * height)
+        }
+        commit()
+    }
+
     // MARK: Compositing
 
     func invalidate(_ r: IntRect) { dirty = dirty.union(r.intersection(bounds)) }

@@ -14,6 +14,8 @@ final class StrokeState {
     var stampCount = 0
     var angle = 0.0
     var maskBounds = IntRect.empty
+    /// Set for sparkle brushes: where the light falls, and the colours to show there.
+    let finish: (pattern: FinishPattern, colors: [Pixel])?
 
     // Smudge: paint currently on the finger, premultiplied floats.
     var carry: [SIMD4<Float>] = []
@@ -23,6 +25,11 @@ final class StrokeState {
         self.brush = brush; self.layer = layer; self.color = color
         self.size = size; self.opacity = clamp01(opacity)
         rng = FastRandom(seed: seed)
+        if case .sparkle(let f) = brush.effect {
+            finish = (.pattern(for: f), FinishPattern.colors(for: f, color))
+        } else {
+            finish = nil
+        }
     }
 }
 
@@ -131,10 +138,9 @@ extension PaintEngine {
                           // Pressing harder pushes pigment into the paper's valleys.
                           grain: b.grain * (1 - 0.6 * p.pressure))
         switch b.effect {
-        case .color, .erase: stampMask(s, stamp)
+        case .color, .erase, .sparkle: stampMask(s, stamp)
         case .smudge: smudge(s, stamp)
         case .soften: soften(s, stamp)
-        case .sparkle(let sprite, let rainbow): sparkle(s, stamp, sprite, rainbow)
         }
     }
 
@@ -193,6 +199,7 @@ extension PaintEngine {
         let opacity = UInt32((s.opacity * 65536).rounded())
         let erase = s.brush.effect == .erase
         let id = ObjectIdentifier(s.layer)
+        let n = FinishPattern.side
         for ty in (r.y0 / t)...((r.y1 - 1) / t) {
             for tx in (r.x0 / t)...((r.x1 - 1) / t) {
                 guard let tile = entry.tiles[.init(layer: id, index: ty * across + tx)] else { continue }
@@ -203,7 +210,15 @@ extension PaintEngine {
                         let src = before.baseAddress! + (y - tile.rect.y0) * tile.rect.width - tile.rect.x0
                         for x in part.x0..<part.x1 where m[x] != 0 {
                             let a = min((((UInt32(m[x]) &* (opacity >> 1)) >> 15) &* 255 &+ 32768) >> 16, 255)
-                            out[x] = erase ? scale(src[x], 255 - a) : over(scale(color, a), src[x])
+                            if erase {
+                                out[x] = scale(src[x], 255 - a)
+                            } else if let finish = s.finish {
+                                let i = (y & (n - 1)) * n + (x & (n - 1))
+                                let lit = finish.colors[Int(finish.pattern.tint[i]) << 8 | Int(finish.pattern.tone[i])]
+                                out[x] = over(scale(lit, a), src[x])
+                            } else {
+                                out[x] = over(scale(color, a), src[x])
+                            }
                         }
                     }
                 }
@@ -294,65 +309,6 @@ extension PaintEngine {
                     px[i] = toPixel(here + (sum * norm - here) * c)
                 }
                 sum += at(off + y + blur + 1) - at(off + y - blur)
-            }
-        }
-    }
-
-    // MARK: Sparkles
-
-    private func sparkle(_ s: StrokeState, _ st: Stamp, _ sprite: Sprite, _ rainbow: Bool) {
-        let count: Int
-        let sizes: ClosedRange<Double>
-        switch sprite {
-        case .glitter: count = 7; sizes = 0.04...0.11
-        case .star: count = 2; sizes = 0.18...0.7
-        case .heart: count = 1; sizes = 0.18...0.45
-        }
-        let hsb = s.color.hsb
-        for _ in 0..<count {
-            let direction = s.rng.range(0, 2 * .pi)
-            let distance = st.radius * s.rng.unit().squareRoot()
-            // Skewed towards small, with the occasional big one.
-            let pick = s.rng.unit()
-            let radius = max(1.5, st.radius * (sizes.lowerBound + (sizes.upperBound - sizes.lowerBound) * pick * pick))
-            let color: PaintColor
-            if rainbow {
-                color = PaintColor(hue: s.rng.unit(), saturation: 0.75, brightness: 1)
-            } else {
-                // Vary lightness so it reads as light catching glitter, not flat confetti.
-                let shine = s.rng.unit()
-                color = PaintColor(hue: hsb.hue + s.rng.range(-0.03, 0.03),
-                                   saturation: hsb.saturation * (1 - 0.6 * shine),
-                                   brightness: hsb.brightness + (1 - hsb.brightness) * shine * 0.7)
-            }
-            let tilt = sprite == .heart ? s.rng.range(-0.5, 0.5) : (sprite == .star ? s.rng.range(-0.2, 0.2) : s.rng.range(0, .pi))
-            drawSprite(s, sprite, x: st.x + cos(direction) * distance, y: st.y + sin(direction) * distance,
-                       radius: radius, angle: tilt, color: color, alpha: s.opacity * s.rng.range(0.7, 1))
-        }
-    }
-
-    private func drawSprite(_ s: StrokeState, _ sprite: Sprite, x: Double, y: Double, radius: Double,
-                            angle: Double, color: PaintColor, alpha: Double) {
-        let r = IntRect(centerX: x, centerY: y, radius: radius * 1.42 + 1).intersection(bounds)
-        guard !r.isEmpty else { return }
-        willChange(s.layer, r)
-        let c = Float(cos(angle)), sn = Float(sin(angle)), inv = Float(1 / radius)
-        let px = s.layer.bitmap.pixels, pixel = color.opaquePixel
-        for py in r.y0..<r.y1 {
-            let dy = Float(Double(py) + 0.5 - y) * inv
-            for qx in r.x0..<r.x1 {
-                let dx = Float(Double(qx) + 0.5 - x) * inv
-                let u = dx * c + dy * sn, v = dy * c - dx * sn
-                let cov = spriteCoverage(sprite, u, v, pixel: inv)
-                if cov <= 0 { continue }
-                let i = py * width + qx
-                var out = over(scale(pixel, alpha255(Double(cov) * alpha)), px[i])
-                if sprite == .star {
-                    // White-hot centre.
-                    let d2 = u * u + v * v
-                    if d2 < 0.05 { out = over(scale(0xFFFF_FFFF, alpha255(Double((1 - d2 / 0.05) * cov) * alpha)), out) }
-                }
-                px[i] = out
             }
         }
     }

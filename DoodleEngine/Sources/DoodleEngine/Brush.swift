@@ -6,8 +6,6 @@ public enum ToolKind: String, CaseIterable, Codable, Sendable {
 
 public enum TipShape: Sendable { case round, chisel, bristle, spray }
 
-public enum Sprite: Sendable { case star, glitter, heart }
-
 public enum BrushEffect: Sendable, Equatable {
     /// Lays colour down through a per-stroke coverage mask.
     case color
@@ -16,8 +14,8 @@ public enum BrushEffect: Sendable, Equatable {
     case smudge
     /// Softens existing paint in place.
     case soften
-    /// Scatters little shapes.
-    case sparkle(Sprite, rainbow: Bool)
+    /// Like `color`, but the paint catches the light.
+    case sparkle(Finish)
 }
 
 public enum AngleMode: Sendable { case fixed(Double), followStroke }
@@ -140,21 +138,22 @@ public extension Brush {
     ]
 
     private static let sparkles = [
-        Brush("sparkle.stars", "Stars") {
-            $0.effect = .sparkle(.star, rainbow: false); $0.spacing = 0.35; $0.minSize = 0.6
-            $0.defaultSize = 70; $0.sizeRange = 20...220
+        Brush("sparkle.metallic", "Metallic") {
+            $0.effect = .sparkle(.metallic); $0.hardness = 0.95; $0.minSize = 0.7
+            $0.defaultSize = 40; $0.sizeRange = 6...200
         },
         Brush("sparkle.glitter", "Glitter") {
-            $0.effect = .sparkle(.glitter, rainbow: false); $0.spacing = 0.12; $0.minSize = 0.6
-            $0.defaultSize = 60; $0.sizeRange = 20...220
+            $0.effect = .sparkle(.glitter); $0.hardness = 0.95; $0.minSize = 0.7
+            $0.defaultSize = 50; $0.sizeRange = 10...220
         },
-        Brush("sparkle.hearts", "Hearts") {
-            $0.effect = .sparkle(.heart, rainbow: false); $0.spacing = 0.45; $0.minSize = 0.6
-            $0.defaultSize = 80; $0.sizeRange = 20...220
+        Brush("sparkle.shimmer", "Shimmer") {
+            $0.effect = .sparkle(.shimmer); $0.hardness = 0.25; $0.spacing = 0.05; $0.flow = 0.3
+            $0.minSize = 0.6; $0.minFlow = 0.4
+            $0.defaultSize = 80; $0.sizeRange = 16...260
         },
         Brush("sparkle.rainbow", "Rainbow") {
-            $0.effect = .sparkle(.star, rainbow: true); $0.spacing = 0.3; $0.minSize = 0.6
-            $0.defaultSize = 70; $0.sizeRange = 20...220
+            $0.effect = .sparkle(.rainbow); $0.hardness = 0.95; $0.minSize = 0.7
+            $0.defaultSize = 50; $0.sizeRange = 10...220
         },
     ]
 

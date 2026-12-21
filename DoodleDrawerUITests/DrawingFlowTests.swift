@@ -73,6 +73,13 @@ final class DrawingFlowTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
         snap("editor")
 
+        app.buttons["Clear"].tap()
+        XCTAssertTrue(app.buttons["Clear it"].waitForExistence(timeout: 5))
+        app.buttons["Clear it"].tap()
+        XCTAssertTrue(app.buttons["Clear it"].waitForNonExistence(timeout: 5))
+        snap("cleared")
+        undo.tap()
+
         app.buttons["My Doodles"].tap()
         let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Doodle from'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
