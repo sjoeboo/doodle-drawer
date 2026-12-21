@@ -32,6 +32,8 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private enum Action { case stroke, fill, pick, outline([Point]), drag(Point) }
     private var activeTouch: UITouch?
     private var action: Action?
+    private var lastFinger: (position: CGPoint, time: TimeInterval)?
+    private var fingerPressure = 0.5
 
     init(model: EditorModel) {
         self.model = model
@@ -211,11 +213,28 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     private func sample(_ t: UITouch) -> StrokePoint {
         let p = toCanvas(t.preciseLocation(in: self))
-        // Fingers report no force.
-        guard t.type == .pencil else { return StrokePoint(p, pressure: 0.55) }
+        guard t.type == .pencil else { return StrokePoint(p, pressure: pressureFromSpeed(t)) }
         // Everyday pressure is about 1; this puts it mid-range with room to press harder.
         return StrokePoint(p, pressure: pow(min(Double(t.force) / 2.2, 1), 0.7),
                            tilt: 1 - Double(t.altitudeAngle) / (.pi / 2))
+    }
+
+    /// Fingers report no force, so speed stands in for it: slow is bold, quick is light.
+    /// That gives ink and paint strokes some life without a Pencil.
+    private func pressureFromSpeed(_ t: UITouch) -> Double {
+        let here = t.preciseLocation(in: self)
+        if let last = lastFinger {
+            let elapsed = t.timestamp - last.time
+            guard elapsed > 0 else { return fingerPressure }
+            let speed = Double(hypot(here.x - last.position.x, here.y - last.position.y)) / elapsed
+            let target = 0.85 - 0.6 * min(speed / 1400, 1)
+            // Eased over about a tenth of a second, so width never jumps.
+            fingerPressure += (target - fingerPressure) * (1 - exp(-elapsed / 0.1))
+        } else {
+            fingerPressure = 0.5
+        }
+        lastFinger = (here, t.timestamp)
+        return fingerPressure
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -223,6 +242,7 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         if pencil != nil, !UserDefaults.standard.bool(forKey: "pencilSeen") {
             // First Pencil ever: from now on resting hands shouldn't draw.
             UserDefaults.standard.set(true, forKey: "pencilSeen")
+            model.pencilSeen = true
             model.fingerDraws = false
         }
         guard let touch = pencil ?? touches.first else { return }
@@ -234,6 +254,7 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let isMoving = model.floating != nil
         guard touch.type == .pencil || model.fingerDraws || isMoving || model.tool == .select || model.isPickingColor else { return }
 
+        lastFinger = nil
         let p = sample(touch)
         if isMoving {
             action = .drag(p.position)

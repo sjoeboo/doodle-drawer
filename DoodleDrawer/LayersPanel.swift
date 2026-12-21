@@ -23,9 +23,9 @@ struct LayersPanel: View {
             .frame(maxHeight: 400)
             if model.layers.indices.contains(model.activeIndex) {
                 HStack {
-                    Text("See-through").font(.system(.caption, design: .rounded)).foregroundStyle(.secondary)
+                    Text("How solid").font(.system(.caption, design: .rounded)).foregroundStyle(.secondary)
                     Slider(value: Binding(get: { model.layers[model.activeIndex].opacity }, set: model.setLayerOpacity), in: 0...1) {
-                        Text("Layer see-through")
+                        Text("How solid the layer is")
                     } onEditingChanged: { if !$0 { model.finishLayerOpacity() } }
                 }
             }

@@ -49,6 +49,8 @@ final class EditorModel {
     private(set) var recentColors: [PaintColor] = []
     var isPickingColor = false
     var selectMode = SelectMode.lasso
+    /// The finger/Pencil switch only matters, and only appears, once a Pencil has been used.
+    var pencilSeen = UserDefaults.standard.bool(forKey: "pencilSeen")
     var fingerDraws = UserDefaults.standard.object(forKey: "fingerDraws") as? Bool ?? true {
         didSet { UserDefaults.standard.set(fingerDraws, forKey: "fingerDraws") }
     }

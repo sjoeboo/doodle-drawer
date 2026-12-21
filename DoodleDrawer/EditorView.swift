@@ -89,9 +89,11 @@ struct EditorView: View {
             Spacer()
             BarButton("Paste", symbol: "doc.on.clipboard", action: model.paste)
                 .keyboardShortcut("v")
-            BarButton(model.fingerDraws ? "Finger draws" : "Pencil only",
-                      symbol: model.fingerDraws ? "hand.point.up.left.fill" : "pencil.and.outline") {
-                model.fingerDraws.toggle()
+            if model.pencilSeen {
+                BarButton(model.fingerDraws ? "Finger draws" : "Pencil only",
+                          symbol: model.fingerDraws ? "hand.point.up.left.fill" : "pencil.and.outline") {
+                    model.fingerDraws.toggle()
+                }
             }
             BarButton("Share", symbol: "square.and.arrow.up") {
                 if let url = model.exportPicture() { shared = SharedPicture(url: url) }
@@ -197,7 +199,7 @@ struct EditorView: View {
                         get: { ((model.size - range.lowerBound) / span).squareRoot() },
                         set: { model.size = range.lowerBound + span * $0 * $0 }))
                 }
-                LabeledSlider(title: model.tool == .blend ? "How blendy" : "See-through", low: model.tool == .blend ? "drop" : "circle.dotted",
+                LabeledSlider(title: model.tool == .blend ? "How blendy" : "How solid", low: model.tool == .blend ? "drop" : "circle.dotted",
                               high: model.tool == .blend ? "drop.fill" : "circle.fill", lowSize: 16, highSize: 16,
                               value: Binding(get: { model.opacity }, set: { model.opacity = max($0, 0.03) }))
             }
