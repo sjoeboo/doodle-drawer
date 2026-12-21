@@ -65,7 +65,7 @@ actor DoodleStore {
         guard (1...8192).contains(manifest.width), (1...8192).contains(manifest.height),
               (1...PaintEngine.maxLayers).contains(manifest.layers.count) else { throw StoreError.damaged }
         let pixels = try manifest.layers.map { layer in
-            let packed = try NSData(contentsOf: folder.appending(path: layer.file))
+            let packed = try Data(contentsOf: folder.appending(path: layer.file)) as NSData
             let raw = try packed.decompressed(using: .lz4) as Data
             guard raw.count == manifest.width * manifest.height * 4 else { throw StoreError.damaged }
             return raw
