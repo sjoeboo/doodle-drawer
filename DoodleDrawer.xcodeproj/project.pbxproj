@@ -26,8 +26,16 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		D00D00000000000000000006 /* DoodleDrawer */ = {isa = PBXFileSystemSynchronizedRootGroup; path = DoodleDrawer; sourceTree = "<group>"; };
-		D00D00000000000000000007 /* DoodleDrawerUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = DoodleDrawerUITests; sourceTree = "<group>"; };
+		D00D00000000000000000006 /* DoodleDrawer */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DoodleDrawer;
+			sourceTree = "<group>";
+		};
+		D00D00000000000000000007 /* DoodleDrawerUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DoodleDrawerUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -239,7 +247,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 2UH52F8V3X;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Doodle Drawer";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -261,7 +269,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 2UH52F8V3X;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Doodle Drawer";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
