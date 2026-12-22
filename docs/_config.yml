@@ -1,0 +1,4 @@
+title: Doodle Drawer
+description: A drawing app for iPad
+theme: jekyll-theme-minimal
+exclude: [app-store-listing.md]
