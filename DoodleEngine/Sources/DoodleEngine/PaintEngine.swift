@@ -20,6 +20,9 @@ public final class PaintEngine {
     private var redoStack: [HistoryEntry] = []
     var transaction: HistoryEntry?
 
+    /// Sparkly paints used so far, newest first. Save these with the picture.
+    public var sparkles: [SparkleUse] = []
+
     private var dirty: IntRect
     var stroke: StrokeState?
     /// Coverage of the stroke in progress, all zero between strokes.
@@ -44,6 +47,13 @@ public final class PaintEngine {
     public var activeLayer: Layer { layers[activeIndex] }
     public var canUndo: Bool { !undoStack.isEmpty && transaction == nil }
     public var canRedo: Bool { !redoStack.isEmpty && transaction == nil }
+
+    func noteSparkle(_ finish: Finish, _ color: PaintColor, _ opacity: Double) {
+        let use = SparkleUse(finish: finish, color: color, opacity: opacity)
+        sparkles.removeAll { $0 == use }
+        sparkles.insert(use, at: 0)
+        if sparkles.count > 60 { sparkles.removeLast() }
+    }
 
     // MARK: Transactions
 

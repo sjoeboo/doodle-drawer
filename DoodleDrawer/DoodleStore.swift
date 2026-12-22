@@ -17,6 +17,8 @@ struct DoodleManifest: Codable, Sendable {
     var activeIndex: Int
     var modified: Date
     var layers: [LayerInfo]
+    /// Missing in doodles saved before the bucket could pour sparkle.
+    var sparkles: [SparkleUse]?
 }
 
 struct DoodleSummary: Identifiable, Sendable {

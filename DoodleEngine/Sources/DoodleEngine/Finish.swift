@@ -1,7 +1,7 @@
 import Foundation
 
 /// A finish turns one flat colour into something that looks like it catches light.
-public enum Finish: Sendable { case metallic, glitter, shimmer, rainbow }
+public enum Finish: String, CaseIterable, Codable, Sendable { case metallic, glitter, shimmer, rainbow }
 
 /// How a finish varies across the page, independent of colour. Tiles every 512 pixels.
 /// It is fixed to the page, so going over the same spot doesn't churn the pattern.
@@ -86,34 +86,65 @@ struct FinishPattern {
 
     /// Every pixel this finish can produce for a colour: 64 tints of 256 tones.
     static func colors(for finish: Finish, _ color: PaintColor) -> [Pixel] {
-        var base = color.hsb
-        // White has no room for highlights and would vanish on paper; start from silver.
-        base.brightness = min(base.brightness, 0.78 + 0.22 * min(base.saturation * 3, 1))
         var table: [Pixel] = []
         table.reserveCapacity(64 * 256)
         for tint in 0..<64 {
-            let k = Double(tint) / 64
-            let mid: PaintColor
-            if finish == .rainbow {
-                mid = PaintColor(hue: k, saturation: 0.8, brightness: 0.95)
-            } else {
-                mid = PaintColor(hue: base.hue + (k - 0.5) * 0.035, saturation: base.saturation, brightness: base.brightness)
-            }
-            let m = toFloat(mid.opaquePixel)
-            // Metals keep their colour in shadow: gold goes to bronze, white to silver.
-            let shadow = SIMD4<Float>(m.x * 0.42, m.y * 0.38, m.z * 0.42, 255)
-            let light = m + (SIMD4<Float>(repeating: 255) - m) * 0.72
-            let white = SIMD4<Float>(repeating: 255)
-            for tone in 0..<256 {
-                let t = Float(tone) / 255
-                let c: SIMD4<Float>
-                if t < 0.5 { c = shadow + (m - shadow) * (t * 2) }
-                else if t < 0.9 { c = m + (light - m) * ((t - 0.5) / 0.4) }
-                else { c = light + (white - light) * ((t - 0.9) / 0.1) }
-                table.append(toPixel(c))
-            }
+            let mid = middle(finish, color, tint: tint)
+            for tone in 0..<256 { table.append(shade(mid, tone: tone)) }
         }
         return table
+    }
+
+    /// The colour before light and shadow.
+    static func middle(_ finish: Finish, _ color: PaintColor, tint: Int) -> SIMD4<Float> {
+        let k = Double(tint) / 64
+        if finish == .rainbow { return toFloat(PaintColor(hue: k, saturation: 0.8, brightness: 0.95).opaquePixel) }
+        let base = color.hsb
+        // White has no room for highlights and would vanish on paper; start from silver.
+        let brightness = min(base.brightness, 0.78 + 0.22 * min(base.saturation * 3, 1))
+        return toFloat(PaintColor(hue: base.hue + (k - 0.5) * 0.035, saturation: base.saturation, brightness: brightness).opaquePixel)
+    }
+
+    static func shade(_ m: SIMD4<Float>, tone: Int) -> Pixel {
+        let white = SIMD4<Float>(repeating: 255)
+        // Metals keep their colour in shadow: gold goes to bronze, white to silver.
+        let shadow = SIMD4<Float>(m.x * 0.42, m.y * 0.38, m.z * 0.42, 255)
+        let light = m + (white - m) * 0.72
+        let t = Float(tone) / 255
+        if t < 0.5 { return toPixel(shadow + (m - shadow) * (t * 2)) }
+        if t < 0.9 { return toPixel(m + (light - m) * ((t - 0.5) / 0.4)) }
+        return toPixel(light + (white - light) * ((t - 0.9) / 0.1))
+    }
+}
+
+/// A finish in one particular colour, ready to look up pixel by pixel.
+struct FinishPaint {
+    private let pattern: FinishPattern
+    private let colors: [Pixel]
+
+    init(_ finish: Finish, _ color: PaintColor) {
+        pattern = .pattern(for: finish)
+        colors = FinishPattern.colors(for: finish, color)
+    }
+
+    @inline(__always) func pixel(_ x: Int, _ y: Int) -> Pixel {
+        let n = FinishPattern.side, i = (y & (n - 1)) * n + (x & (n - 1))
+        return colors[Int(pattern.tint[i]) << 8 | Int(pattern.tone[i])]
+    }
+}
+
+/// A sparkly paint that has been used on a picture. The bucket needs these to see a
+/// glittery area as one area, not thousands of differently coloured flakes.
+public struct SparkleUse: Codable, Hashable, Sendable {
+    public let finish: Finish
+    public let color: PaintColor
+    public let opacity: Double
+
+    /// How this paint looks on white paper.
+    func expected(_ x: Int, _ y: Int) -> Pixel {
+        let n = FinishPattern.side, i = (y & (n - 1)) * n + (x & (n - 1)), p = FinishPattern.pattern(for: finish)
+        let lit = FinishPattern.shade(FinishPattern.middle(finish, color, tint: Int(p.tint[i])), tone: Int(p.tone[i]))
+        return over(scale(lit, alpha255(opacity)), 0xFFFF_FFFF)
     }
 }
 

@@ -184,18 +184,13 @@ struct EditorView: View {
                 Spacer()
             } else {
                 ForEach(model.tips) { tip in
-                    let isOn = model.brush?.id == tip.id
-                    Button { model.brush = tip } label: {
-                        Text(tip.name).font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .padding(.horizontal, 10)
-                            .frame(minWidth: 56, minHeight: 44)
-                            .foregroundStyle(isOn ? .white : .purple)
-                            .background(isOn ? Color.purple : .white, in: Capsule())
+                    TipButton(name: tip.name, isOn: model.brush?.id == tip.id) { model.brush = tip }
+                }
+                if model.tool == .fill {
+                    TipButton(name: "Plain", isOn: model.fillFinish == nil) { model.fillFinish = nil }
+                    ForEach(Finish.allCases, id: \.self) { finish in
+                        TipButton(name: finish.rawValue.capitalized, isOn: model.fillFinish == finish) { model.fillFinish = finish }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(tip.name) tip")
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
                 Spacer(minLength: 0)
                 if let brush = model.brush {
@@ -275,6 +270,26 @@ struct BarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+    }
+}
+
+private struct TipButton: View {
+    let name: String
+    let isOn: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            Text(name).font(.system(size: 15, weight: .semibold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 56, minHeight: 44)
+                .foregroundStyle(isOn ? .white : .purple)
+                .background(isOn ? Color.purple : .white, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(name) tip")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

@@ -45,6 +45,8 @@ final class EditorModel {
     private var sizes: [String: Double] = [:]
     private var opacities: [String: Double] = [:]
     var fillOpacity = 1.0
+    /// nil pours plain colour.
+    var fillFinish: Finish?
     var color = PaintColor(hex: 0x7B3FE4)
     private(set) var recentColors: [PaintColor] = []
     var isPickingColor = false
@@ -103,6 +105,7 @@ final class EditorModel {
             return layer
         }
         engine = PaintEngine(width: m.width, height: m.height, layers: layers, activeIndex: m.activeIndex)
+        engine.sparkles = m.sparkles ?? []
         for (layer, info) in zip(layers, m.layers) { savedFiles[layer.id] = (layer.revision, info.file) }
         mirror()
     }
@@ -163,7 +166,8 @@ final class EditorModel {
     func fill(at p: Point) {
         guard requireVisibleLayer() else { return }
         rememberColor()
-        if engine.fill(x: Int(p.x.rounded(.down)), y: Int(p.y.rounded(.down)), color: color, opacity: fillOpacity) { changed() }
+        if engine.fill(x: Int(p.x.rounded(.down)), y: Int(p.y.rounded(.down)), color: color,
+                       finish: fillFinish, opacity: fillOpacity) { changed() }
     }
 
     func pickColor(at p: Point) {
@@ -439,7 +443,7 @@ final class EditorModel {
             id: id, width: engine.width, height: engine.height, activeIndex: engine.activeIndex, modified: .now,
             layers: engine.layers.map {
                 .init(id: $0.id, name: $0.name, isVisible: $0.isVisible, opacity: $0.opacity, file: files[$0.id]!.file)
-            })
+            }, sparkles: engine.sparkles)
         do {
             try await store.save(manifest, newPixels: newPixels, picture: engine.display.data)
             savedFiles = files

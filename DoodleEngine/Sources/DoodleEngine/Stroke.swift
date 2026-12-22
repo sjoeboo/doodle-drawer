@@ -15,7 +15,7 @@ final class StrokeState {
     var angle = 0.0
     var maskBounds = IntRect.empty
     /// Set for sparkle brushes: where the light falls, and the colours to show there.
-    let finish: (pattern: FinishPattern, colors: [Pixel])?
+    let finish: FinishPaint?
 
     // Smudge: paint currently on the finger, premultiplied floats.
     var carry: [SIMD4<Float>] = []
@@ -26,7 +26,7 @@ final class StrokeState {
         self.size = size; self.opacity = clamp01(opacity)
         rng = FastRandom(seed: seed)
         if case .sparkle(let f) = brush.effect {
-            finish = (.pattern(for: f), FinishPattern.colors(for: f, color))
+            finish = FinishPaint(f, color)
         } else {
             finish = nil
         }
@@ -45,6 +45,7 @@ extension PaintEngine {
         begin()
         let s = StrokeState(brush: brush, layer: activeLayer, color: color, size: max(size, 0.5), opacity: opacity, seed: seed)
         stroke = s
+        if case .sparkle(let finish) = brush.effect { noteSparkle(finish, color, s.opacity) }
         s.points = [point]
         // A tip that follows the stroke has no direction yet, so it waits for movement.
         if case .followStroke = brush.angle { return true }
@@ -199,7 +200,6 @@ extension PaintEngine {
         let opacity = UInt32((s.opacity * 65536).rounded())
         let erase = s.brush.effect == .erase
         let id = ObjectIdentifier(s.layer)
-        let n = FinishPattern.side
         for ty in (r.y0 / t)...((r.y1 - 1) / t) {
             for tx in (r.x0 / t)...((r.x1 - 1) / t) {
                 guard let tile = entry.tiles[.init(layer: id, index: ty * across + tx)] else { continue }
@@ -213,9 +213,7 @@ extension PaintEngine {
                             if erase {
                                 out[x] = scale(src[x], 255 - a)
                             } else if let finish = s.finish {
-                                let i = (y & (n - 1)) * n + (x & (n - 1))
-                                let lit = finish.colors[Int(finish.pattern.tint[i]) << 8 | Int(finish.pattern.tone[i])]
-                                out[x] = over(scale(lit, a), src[x])
+                                out[x] = over(scale(finish.pixel(x, y), a), src[x])
                             } else {
                                 out[x] = over(scale(color, a), src[x])
                             }

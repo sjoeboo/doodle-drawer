@@ -256,6 +256,39 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(e.flushDisplay().intersection(IntRect(x0: 10, y0: 10, x1: 20, y1: 11)).area, 10)
     }
 
+    func testSparklyFillsStayInsideAndCanBeRefilledWhole() {
+        for finish in Finish.allCases {
+            for color in [red, blue, black, PaintColor(hex: 0xFFFFFF), PaintColor(hex: 0xFDD835)] {
+                for opacity in [1, 0.6] {
+                    let e = engine()
+                    box(e)
+                    XCTAssertTrue(e.fill(x: 150, y: 100, color: color, finish: finish, opacity: opacity))
+                    XCTAssertEqual(e.visibleColor(x: 20, y: 20), PaintColor(hex: 0xFFFFFF))
+                    var shades = Set<PaintColor>()
+                    for y in 60..<140 { for x in 80..<220 { shades.insert(e.visibleColor(x: x, y: y)!) } }
+                    XCTAssertGreaterThan(shades.count, 50, "\(finish)")
+                    // Pouring a new colour must cover it all, not one flake.
+                    let green = PaintColor(hex: 0x43A047)
+                    e.fill(x: 130, y: 90, color: green)
+                    var missed = 0
+                    for y in 50..<150 { for x in 70..<230 where e.visibleColor(x: x, y: y) != green { missed += 1 } }
+                    XCTAssertEqual(missed, 0, "\(finish) \(color) \(opacity)")
+                    XCTAssertEqual(e.visibleColor(x: 20, y: 20), PaintColor(hex: 0xFFFFFF))
+                }
+            }
+        }
+    }
+
+    func testPlainFillStillWorksAfterSparkleWasUsed() {
+        let e = engine()
+        for f in Finish.allCases { e.noteSparkle(f, black, 1); e.noteSparkle(f, red, 1) }
+        box(e)
+        e.fill(x: 150, y: 100, color: red)
+        e.fill(x: 150, y: 100, color: blue)
+        for y in 50..<150 { for x in 70..<230 { XCTAssertEqual(e.visibleColor(x: x, y: y), blue) } }
+        XCTAssertEqual(e.visibleColor(x: 20, y: 20), PaintColor(hex: 0xFFFFFF))
+    }
+
     // MARK: Layers
 
     func testLayerOperationsUndoInOrder() {

@@ -52,7 +52,9 @@ final class DrawingFlowTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
 
         app.buttons["Fill"].tap()
+        app.buttons["Glitter tip"].tap()
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8)).tap()
+        snap("glitter fill")
         undo.tap()
         XCTAssertTrue(app.buttons["Redo"].isEnabled)
 
