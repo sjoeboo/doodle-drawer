@@ -15,6 +15,7 @@ extension ToolKind {
         case .marker: "Marker"
         case .paint: "Paint"
         case .sparkle: "Sparkle"
+        case .shape: "Shapes"
         case .eraser: "Eraser"
         case .blend: "Blend"
         case .fill: "Fill"
@@ -28,6 +29,7 @@ extension ToolKind {
         case .marker: "highlighter"
         case .paint: "paintbrush.fill"
         case .sparkle: "sparkles"
+        case .shape: "square.on.circle"
         case .eraser: "eraser.fill"
         case .blend: "hand.draw.fill"
         case .fill: "drop.fill"
@@ -46,6 +48,8 @@ struct EditorView: View {
     @State private var shared: SharedPicture?
     @State private var isClosing = false
     @State private var confirmClear = false
+    @State private var showShapes = false
+    @State private var showLineStyles = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -186,6 +190,7 @@ struct EditorView: View {
                 ForEach(model.tips) { tip in
                     TipButton(name: tip.name, isOn: model.brush?.id == tip.id) { model.brush = tip }
                 }
+                if model.tool == .shape { shapeOptions }
                 if model.tool == .fill {
                     TipButton(name: "Plain", isOn: model.fillFinish == nil) { model.fillFinish = nil }
                     ForEach(Finish.allCases, id: \.self) { finish in
@@ -207,6 +212,27 @@ struct EditorView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 64)
+    }
+
+    @ViewBuilder private var shapeOptions: some View {
+        PickerButton(title: "Shape", value: model.shape.name) {
+            ShapeIcon(kind: model.shape)
+                .stroke(style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .frame(width: 24, height: 24)
+        } action: { showShapes.toggle() }
+            .popover(isPresented: $showShapes) { ShapePanel(model: model) { showShapes = false } }
+        PickerButton(title: "Line style", value: model.shapeBrush.name) {
+            Image(systemName: ToolKind.coloring.first { Brush.tips(for: $0).contains { $0.id == model.shapeBrush.id } }?.symbol ?? "pencil")
+                .font(.system(size: 18, weight: .semibold))
+        } action: { showLineStyles.toggle() }
+            .popover(isPresented: $showLineStyles) { LineStylePanel(model: model) { showLineStyles = false } }
+        Picker("Inside", selection: $model.shapeIsFilled) {
+            Text("Outline").tag(false)
+            Text("Filled").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 160)
+        .disabled(model.shape.isOpen)
     }
 
     // MARK: Over the canvas
@@ -290,6 +316,33 @@ private struct TipButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(name) tip")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Shows the current choice and opens a panel to change it.
+private struct PickerButton<Icon: View>: View {
+    let title: String, value: String
+    @ViewBuilder let icon: Icon
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                icon.frame(width: 28)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.system(size: 10, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+                    Text(value).font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Image(systemName: "chevron.up").font(.system(size: 11, weight: .bold))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 46)
+            .foregroundStyle(.purple)
+            .background(.white, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 }
 

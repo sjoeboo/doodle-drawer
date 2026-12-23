@@ -24,6 +24,7 @@ REAL ART TOOLS
 • A color picker, a big palette and an eyedropper
 
 ROOM TO EXPERIMENT
+• 20 shapes, from stars to speech bubbles, in any drawing style
 • Up to 8 layers
 • Cut, copy, paste, move, resize and turn any part of a drawing
 • Undo and redo
@@ -39,7 +40,7 @@ Drawings save themselves on your iPad. There are no ads, no accounts, no purchas
 draw,paint,sketch,art,color,glitter,sparkle,metallic,layers,brush,creative,canvas,marker,pencil
 
 ## What's new
-First release.
+Version 1.1: Shapes! Draw circles, stars, hearts, clouds and more, outlined or filled, in any pencil, pen, marker, paint or sparkle style.
 
 ## Web pages
 - Support: https://sjoeboo.github.io/doodle-drawer/

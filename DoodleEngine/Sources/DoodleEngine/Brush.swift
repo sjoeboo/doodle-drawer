@@ -1,7 +1,10 @@
 import Foundation
 
 public enum ToolKind: String, CaseIterable, Codable, Sendable {
-    case pencil, pen, marker, paint, sparkle, eraser, blend, fill, select
+    case pencil, pen, marker, paint, sparkle, shape, eraser, blend, fill, select
+
+    /// Tools that lay down colour. Shapes can be drawn with any of their tips.
+    public static let coloring: [ToolKind] = [.pencil, .pen, .marker, .paint, .sparkle]
 }
 
 public enum TipShape: Sendable { case round, chisel, bristle, spray }
@@ -62,7 +65,7 @@ public extension Brush {
         case .sparkle: return sparkles
         case .eraser: return erasers
         case .blend: return blenders
-        case .fill, .select: return []
+        case .shape, .fill, .select: return []
         }
     }
 

@@ -4,6 +4,7 @@ A drawing app for iPad, made for one very important artist.
 
 - **Tools:** pencil, pen, marker, paint, sparkle, eraser, blend, fill bucket, select. Each brush has several tips, with size and solidness sliders.
 - **Sparkle:** metallic, glitter and shimmer versions of whatever colour is picked, plus rainbow. The fill bucket can pour them too.
+- **Shapes:** 20 of them, from circles to clouds, outlined or filled, in any of the pencil, pen, marker, paint or sparkle styles. Drag to size one, or tap to drop one.
 - **Blend:** smudge or soften, from barely to very blendy.
 - **Layers:** up to 8. Hide, fade, reorder, duplicate, merge, clear.
 - **Cut, copy, paste:** lasso or box, then drag, pinch and turn. Works between doodles and with pictures copied from other apps.
