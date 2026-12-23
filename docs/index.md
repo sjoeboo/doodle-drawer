@@ -9,6 +9,8 @@ A drawing app for iPad, with sparkly paint, layers and no ads. It needs iPadOS 1
 
 **How do I zoom or move the page?** Pinch or drag with two fingers.
 
+**How do I draw a shape?** Tap Shapes, choose a shape and a line style, then drag on the page. Tapping the page drops a ready-made one.
+
 **How do I move part of a drawing?** Tap Select, circle the part you want, then drag it. Pinch to resize or turn it, and tap Done.
 
 **Nothing happens when I draw.** The layer may be hidden. Tap Layers, then the eye next to it. If you've used an Apple Pencil, also check that the button at the top says "Finger draws".

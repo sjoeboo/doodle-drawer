@@ -27,9 +27,10 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private let frameDone = DispatchSemaphore(value: 1)
 
     private let floatingView = UIImageView()
+    private let shapePreview = CAShapeLayer()
     private let outlineBack = CAShapeLayer(), outlineFront = CAShapeLayer()
 
-    private enum Action { case stroke, fill, pick, outline([Point]), drag(Point) }
+    private enum Action { case stroke, fill, pick, shape(Point, Point), outline([Point]), drag(Point) }
     private var activeTouch: UITouch?
     private var action: Action?
     private var lastFinger: (position: CGPoint, time: TimeInterval)?
@@ -74,6 +75,10 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         floatingView.isHidden = true
         floatingView.layer.borderColor = UIColor.systemPurple.cgColor
         addSubview(floatingView)
+
+        shapePreview.lineJoin = .round
+        shapePreview.lineCap = .round
+        layer.addSublayer(shapePreview)
 
         for (line, color) in [(outlineBack, UIColor.white), (outlineFront, UIColor.systemPurple)] {
             line.fillColor = nil
@@ -157,7 +162,25 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         CATransaction.setDisableActions(true)
         outlineBack.path = path.cgPath
         outlineFront.path = path.cgPath
+        updateShapePreview()
         CATransaction.commit()
+    }
+
+    /// A plain version of the shape that follows the finger. The real brush is applied on release.
+    private func updateShapePreview() {
+        guard case .shape(let a, let b) = action else {
+            shapePreview.path = nil
+            return
+        }
+        let (start, end) = model.shapeCorners(from: a, to: b)
+        let path = CGMutablePath()
+        for points in model.shape.outline(from: start, to: end) { path.addLines(between: points.map(toView)) }
+        let color = UIColor(Color(model.color)).cgColor
+        shapePreview.path = path
+        shapePreview.strokeColor = color
+        shapePreview.fillColor = model.shapeIsFilled && !model.shape.isOpen ? color : nil
+        shapePreview.lineWidth = max(1.5, CGFloat(model.size) * zoom)
+        shapePreview.opacity = Float(max(model.opacity, 0.25))
     }
 
     // MARK: Drawing the picture
@@ -264,6 +287,10 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         } else if model.tool == .fill {
             // Waits for the finger to lift, in case this turns into a pinch.
             action = .fill
+        } else if model.tool == .shape {
+            guard model.requireVisibleLayer() else { return }
+            action = .shape(p.position, p.position)
+            refresh()
         } else if model.tool == .select {
             if model.selection?.contains(p.position) == true {
                 model.liftSelection()
@@ -290,6 +317,9 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
             break
         case .pick:
             model.pickColor(at: position)
+        case .shape(let start, _):
+            action = .shape(start, position)
+            refresh()
         case .outline(let points):
             action = .outline(points + [position])
             refresh()
@@ -323,6 +353,9 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         case .stroke: cancelled ? model.cancelStroke() : model.endStroke()
         case .fill: if !cancelled, let touch { model.fill(at: toCanvas(touch.preciseLocation(in: self))) }
         case .pick: if !cancelled { model.isPickingColor = false }
+        case .shape(let a, let b):
+            if !cancelled { model.drawShape(from: a, to: b) }
+            refresh()
         case .outline(let points): cancelled ? refresh() : model.select(points)
         case .drag, nil: break
         }

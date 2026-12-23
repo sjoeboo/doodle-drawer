@@ -36,6 +36,8 @@ final class EditorModel {
     var tool = ToolKind.pencil {
         didSet {
             guard tool != oldValue else { return }
+            // Shapes start out in whatever she was just drawing with.
+            if tool == .shape, ToolKind.coloring.contains(oldValue), let last = brush(for: oldValue) { shapeBrush = last }
             isPickingColor = false
             settle()
             if tool != .select { selection = nil }
@@ -57,9 +59,24 @@ final class EditorModel {
         didSet { UserDefaults.standard.set(fingerDraws, forKey: "fingerDraws") }
     }
 
+    var shape = ShapeKind.star
+    var shapeIsFilled = false
+    /// The line style shapes are drawn in.
+    var shapeBrush = Brush.tips(for: .pen)[0]
+
+    private func brush(for tool: ToolKind) -> Brush? {
+        let tips = Brush.tips(for: tool)
+        return tips.first { $0.id == tipIDs[tool] } ?? tips.first
+    }
+
+    /// The tool a tip belongs to, e.g. "Paint" for Watercolor.
+    func title(of tip: Brush) -> String {
+        ToolKind.coloring.first { Brush.tips(for: $0).contains { $0.id == tip.id } }?.title ?? ""
+    }
+
     var tips: [Brush] { Brush.tips(for: tool) }
     var brush: Brush? {
-        get { tips.first { $0.id == tipIDs[tool] } ?? tips.first }
+        get { tool == .shape ? shapeBrush : brush(for: tool) }
         set { tipIDs[tool] = newValue?.id }
     }
     var size: Double {
@@ -135,7 +152,7 @@ final class EditorModel {
         }
     }
 
-    private func requireVisibleLayer() -> Bool {
+    func requireVisibleLayer() -> Bool {
         if engine.activeLayer.isVisible { return true }
         showHint("This layer is hidden. Tap its eye to show it.")
         return false
@@ -168,6 +185,22 @@ final class EditorModel {
         rememberColor()
         if engine.fill(x: Int(p.x.rounded(.down)), y: Int(p.y.rounded(.down)), color: color,
                        finish: fillFinish, opacity: fillOpacity) { changed() }
+    }
+
+    /// Where a shape goes for a drag. A tap, or nearly one, drops a handy-sized shape on the spot.
+    func shapeCorners(from a: Point, to b: Point) -> (Point, Point) {
+        guard abs(a.x - b.x) < 16, abs(a.y - b.y) < 16 else { return (a, b) }
+        let half = 150.0
+        return shape.isOpen ? (Point(a.x - half, a.y), Point(a.x + half, a.y))
+            : (Point(a.x - half, a.y - half), Point(a.x + half, a.y + half))
+    }
+
+    func drawShape(from a: Point, to b: Point) {
+        guard requireVisibleLayer() else { return }
+        rememberColor()
+        let (start, end) = shapeCorners(from: a, to: b)
+        if engine.drawShape(shape, from: start, to: end, filled: shapeIsFilled, brush: shapeBrush, color: color,
+                            size: size, opacity: opacity, seed: .random(in: 1...UInt64.max)) { changed() }
     }
 
     func pickColor(at p: Point) {

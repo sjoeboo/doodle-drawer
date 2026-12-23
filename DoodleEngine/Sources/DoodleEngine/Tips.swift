@@ -25,13 +25,16 @@ let paperGrain: [Float] = {
     return mixed.map { clamp01(($0 - 0.25) / 0.5) }
 }()
 
-/// Paint density across a bristle brush, 128 streaks from edge to edge.
-let bristleStreaks: [Float] = {
+/// Paint density across a bristle brush, 128 streaks from edge to edge. Kept for the life
+/// of the app at a fixed address, because it is read for every pixel painted.
+let bristleStreaks: UnsafePointer<Float> = {
     var rng = FastRandom(seed: 0xB215_71E5)
     let raw = (0..<128).map { _ in Float(rng.unit()) }
-    return raw.indices.map { i in
-        0.25 + 0.75 * (raw[max(i - 1, 0)] + raw[i] * 2 + raw[min(i + 1, 127)]) / 4
+    let out = UnsafeMutablePointer<Float>.allocate(capacity: 128)
+    for i in 0..<128 {
+        (out + i).initialize(to: 0.25 + 0.75 * (raw[max(i - 1, 0)] + raw[i] * 2 + raw[min(i + 1, 127)]) / 4)
     }
+    return UnsafePointer(out)
 }()
 
 /// One placement of a brush tip.
@@ -50,6 +53,7 @@ struct TipEvaluator {
     let r: Float, halfThick: Float, hardness: Float
     let cosA: Float, sinA: Float
     let feather: Float
+    let streaks = bristleStreaks
 
     init(brush: Brush, stamp: Stamp) {
         shape = brush.shape
@@ -80,7 +84,7 @@ struct TipEvaluator {
             if edge <= 0 { return 0 }
             let s = min(max((v / r + 1) * 63.5, 0), 126.99)
             let i = Int(s), f = s - Float(i)
-            return bristleStreaks.withUnsafeBufferPointer { edge * ($0[i] * (1 - f) + $0[i + 1] * f) }
+            return edge * (streaks[i] * (1 - f) + streaks[i + 1] * f)
         }
     }
 

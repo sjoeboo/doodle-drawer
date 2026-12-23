@@ -96,4 +96,42 @@ final class DrawingFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Layer 2"].waitForExistence(timeout: 5))
         snap("reopened")
     }
+
+    func testShapesInDifferentStyles() {
+        app.buttons["New doodle"].tap()
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        // Shapes pick up the style that was in use.
+        app.buttons["Sparkle"].tap()
+        app.buttons["Glitter tip"].tap()
+        app.buttons["Shapes"].tap()
+        XCTAssertEqual(app.buttons["Line style"].value as? String, "Glitter")
+        let undo = app.buttons["Undo"]
+        XCTAssertFalse(undo.isEnabled)
+
+        app.buttons["Shape"].tap()
+        XCTAssertTrue(app.buttons["Heart shape"].waitForExistence(timeout: 5))
+        snap("shape picker")
+        app.buttons["Heart shape"].tap()
+        XCTAssertEqual(app.buttons["Shape"].value as? String, "Heart")
+        drag(0.2, 0.15, 0.4, 0.45)
+        XCTAssertTrue(undo.isEnabled)
+
+        app.buttons["Filled"].tap()
+        app.buttons["Line style"].tap()
+        XCTAssertTrue(app.buttons["Crayon Pencil line"].waitForExistence(timeout: 5))
+        snap("line styles")
+        app.buttons["Crayon Pencil line"].tap()
+        app.buttons["Shape"].tap()
+        app.buttons["Cloud shape"].tap()
+        drag(0.5, 0.15, 0.78, 0.45)
+
+        // A tap drops a ready-made one.
+        app.buttons["Shape"].tap()
+        app.buttons["Star shape"].tap()
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        snap("shapes")
+
+        for _ in 0..<3 { undo.tap() }
+        XCTAssertFalse(undo.isEnabled, "each shape should be one undo step")
+    }
 }

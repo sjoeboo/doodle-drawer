@@ -200,6 +200,105 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(contents(e), before)
     }
 
+    // MARK: Shapes
+
+    func testEveryShapeDrawsInEveryStyleAsOneUndoStep() {
+        for kind in ShapeKind.allCases {
+            for b in ToolKind.coloring.flatMap(Brush.tips) {
+                for filled in [false, true] {
+                    let e = engine(), blank = contents(e)
+                    XCTAssertTrue(e.drawShape(kind, from: Point(60, 40), to: Point(220, 160), filled: filled, brush: b,
+                                              color: red, size: 12, opacity: b.defaultOpacity))
+                    XCTAssertNotEqual(contents(e), blank, "\(kind) \(b.id)")
+                    if kind == .star { assertPremultiplied(e.activeLayer.bitmap) }
+                    XCTAssertTrue(UnsafeBufferPointer(start: e.mask, count: 300 * 200).allSatisfy { $0 == 0 })
+                    e.undo()
+                    XCTAssertEqual(contents(e), blank, "\(kind) \(b.id)")
+                    XCTAssertFalse(e.canUndo)
+                }
+            }
+        }
+    }
+
+    func testShapesFitTheDragInEveryDirection() {
+        let corners = [(Point(50, 40), Point(210, 140)), (Point(210, 140), Point(50, 40)),
+                       (Point(210, 40), Point(50, 140)), (Point(50, 140), Point(210, 40))]
+        for kind in ShapeKind.allCases where !kind.isOpen {
+            for (a, b) in corners {
+                let points = kind.outline(from: a, to: b)[0]
+                XCTAssertEqual(points.first, points.last, "\(kind) isn't closed")
+                let xs = points.map(\.x), ys = points.map(\.y)
+                let w = xs.max()! - xs.min()!, h = ys.max()! - ys.min()!
+                if kind.keepsProportions {
+                    XCTAssertEqual(max(w, h), 160, accuracy: 0.01, "\(kind)")
+                } else {
+                    XCTAssertEqual(xs.min()!, 50, accuracy: 0.01, "\(kind)")
+                    XCTAssertEqual(w, 160, accuracy: 0.01, "\(kind)")
+                    XCTAssertEqual(ys.min()!, 40, accuracy: 0.01, "\(kind)")
+                    XCTAssertEqual(h, 100, accuracy: 0.01, "\(kind)")
+                }
+            }
+        }
+    }
+
+    func testOutlineLeavesTheMiddleEmptyAndFilledCoversIt() {
+        for kind in [ShapeKind.circle, .rectangle, .star, .heart, .cloud, .hexagon] {
+            for filled in [false, true] {
+                let e = engine()
+                e.drawShape(kind, from: Point(60, 20), to: Point(220, 180), filled: filled, brush: brush("pen.ball"),
+                            color: red, size: 8, opacity: 1)
+                XCTAssertEqual(e.activeLayer.bitmap[140, 100], filled ? red.opaquePixel : 0, "\(kind)")
+                XCTAssertEqual(e.activeLayer.bitmap[20, 100], 0)
+            }
+        }
+    }
+
+    func testDrawingBandsInParallelMatchesDrawingInOrder() {
+        // A straight line drawn as a shape and by hand uses the same stamps.
+        for id in ["marker.round", "pencil.crayon", "paint.flat", "sparkle.glitter"] {
+            let shape = engine(), hand = engine(), b = brush(id)
+            shape.drawShape(.line, from: Point(150, 20), to: Point(150, 180), filled: false, brush: b, color: red, size: 40, opacity: 1)
+            hand.begin()
+            let s = StrokeState(brush: b, layer: hand.activeLayer, color: red, size: 40, opacity: 1, seed: 1)
+            hand.stroke = s
+            let p = StrokePoint(Point(150, 20), pressure: 0.7), q = StrokePoint(Point(150, 180), pressure: 0.7)
+            hand.trace(s, p, .mid(p, q), q)
+            hand.finish(s)
+            hand.commit()
+            XCTAssertEqual(contents(shape), contents(hand), id)
+        }
+    }
+
+    func testSeeThroughFilledShapeIsEvenWhereOutlineOverlaps() {
+        let e = engine()
+        e.drawShape(.rectangle, from: Point(60, 40), to: Point(220, 160), filled: true, brush: brush("marker.round"),
+                    color: red, size: 20, opacity: 0.5)
+        XCTAssertEqual(e.activeLayer.bitmap[66, 100], e.activeLayer.bitmap[140, 100])
+    }
+
+    func testShapeOutlinesHoldInAFill() {
+        for kind in ShapeKind.allCases where !kind.isOpen {
+            let e = engine()
+            e.drawShape(kind, from: Point(60, 20), to: Point(220, 180), filled: false, brush: brush("pen.ball"),
+                        color: black, size: 6, opacity: 1)
+            e.fill(x: 2, y: 2, color: blue)
+            XCTAssertTrue((0..<300).contains { x in (0..<200).contains { y in
+                e.visibleColor(x: x, y: y) == PaintColor(hex: 0xFFFFFF)
+            } }, "\(kind) leaked")
+        }
+    }
+
+    func testShapesOffTheCanvasOrWithNoSizeAreSafe() {
+        let e = engine()
+        for kind in ShapeKind.allCases {
+            e.drawShape(kind, from: Point(-500, -400), to: Point(900, 700), filled: true, brush: brush("paint.flat"), color: red, size: 60, opacity: 1)
+            e.drawShape(kind, from: Point(-500, -400), to: Point(-300, -200), filled: true, brush: brush("pen.ball"), color: red, size: 6, opacity: 1)
+            e.drawShape(kind, from: Point(50, 50), to: Point(50, 50), filled: true, brush: brush("pen.ball"), color: red, size: 6, opacity: 1)
+        }
+        e.setVisible(false, layer: 0)
+        XCTAssertFalse(e.drawShape(.star, from: Point(5, 5), to: Point(90, 90), filled: true, brush: brush("pen.ball"), color: red, size: 6, opacity: 1))
+    }
+
     // MARK: Fill
 
     /// Draws a closed box outline from (60,40) to (240,160).

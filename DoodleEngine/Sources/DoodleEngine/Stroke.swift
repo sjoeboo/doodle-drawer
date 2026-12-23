@@ -14,6 +14,9 @@ final class StrokeState {
     var stampCount = 0
     var angle = 0.0
     var maskBounds = IntRect.empty
+    /// When set, stamps are saved up here for `applyQueuedStamps` rather than drawn one by one.
+    var queue: [(stamp: Stamp, rect: IntRect)]?
+    var flowBoost = 1.0
     /// Set for sparkle brushes: where the light falls, and the colours to show there.
     let finish: FinishPaint?
 
@@ -85,7 +88,7 @@ extension PaintEngine {
         rollback()
     }
 
-    private func finish(_ s: StrokeState) {
+    func finish(_ s: StrokeState) {
         for y in s.maskBounds.y0..<max(s.maskBounds.y0, s.maskBounds.y1) {
             (mask + y * width + s.maskBounds.x0).update(repeating: 0, count: s.maskBounds.width)
         }
@@ -93,7 +96,7 @@ extension PaintEngine {
     }
 
     /// Walks a quadratic curve, dropping stamps at even distances.
-    private func trace(_ s: StrokeState, _ a: StrokePoint, _ c: StrokePoint, _ b: StrokePoint) {
+    func trace(_ s: StrokeState, _ a: StrokePoint, _ c: StrokePoint, _ b: StrokePoint) {
         let length = a.position.distance(to: c.position) + c.position.distance(to: b.position)
         guard length > 0 else { return }
         let steps = max(1, Int((length / 2).rounded(.up)))
@@ -126,7 +129,7 @@ extension PaintEngine {
         max(0.5, radius(s, p) * 2 * s.brush.spacing)
     }
 
-    private func emit(_ s: StrokeState, _ p: StrokePoint) {
+    func emit(_ s: StrokeState, _ p: StrokePoint) {
         s.stampCount += 1
         let b = s.brush
         let angle: Double
@@ -135,7 +138,7 @@ extension PaintEngine {
         case .followStroke: angle = s.angle
         }
         let stamp = Stamp(x: p.position.x, y: p.position.y, radius: radius(s, p), angle: angle,
-                          flow: b.flow * (b.minFlow + (1 - b.minFlow) * p.pressure),
+                          flow: min(b.flow * (b.minFlow + (1 - b.minFlow) * p.pressure) * s.flowBoost, 1),
                           // Pressing harder pushes pigment into the paper's valleys.
                           grain: b.grain * (1 - 0.6 * p.pressure))
         switch b.effect {
@@ -151,10 +154,40 @@ extension PaintEngine {
         let full = IntRect(centerX: st.x, centerY: st.y, radius: max(st.radius, 0.5) * 1.42 + 1)
         let r = full.intersection(bounds)
         guard !r.isEmpty else { return }
-        let tip = TipEvaluator(brush: s.brush, stamp: st)
+        s.maskBounds = s.maskBounds.union(r)
+        willChange(s.layer, r)
+        if s.queue != nil {
+            s.queue!.append((st, r))
+        } else {
+            cover(r, with: st, brush: s.brush, rng: &s.rng)
+            blendMask(s, r)
+        }
+    }
+
+    /// Draws all queued stamps. Each core takes a band of rows and applies every stamp to
+    /// it in order, so the result is the same as drawing them one after another.
+    func applyQueuedStamps(_ s: StrokeState) {
+        guard let queue = s.queue, !s.maskBounds.isEmpty else { return }
+        let area = s.maskBounds, bands = min(16, max(1, area.height / 32)), brush = s.brush
+        let seeds = (0..<bands).map { _ in s.rng.next() }
+        DispatchQueue.concurrentPerform(iterations: bands) { i in
+            var rng = FastRandom(seed: seeds[i])
+            let band = IntRect(x0: area.x0, y0: area.y0 + area.height * i / bands,
+                               x1: area.x1, y1: area.y0 + area.height * (i + 1) / bands)
+            for (stamp, rect) in queue {
+                let r = rect.intersection(band)
+                if !r.isEmpty { cover(r, with: stamp, brush: brush, rng: &rng) }
+            }
+        }
+        blendMask(s, area)
+    }
+
+    /// Adds one stamp's coverage to the mask within `r`.
+    private func cover(_ r: IntRect, with st: Stamp, brush: Brush, rng: inout FastRandom) {
+        let tip = TipEvaluator(brush: brush, stamp: st)
         let flow = Float(st.flow), grain = Float(st.grain)
-        let solid = s.brush.flow >= 1
-        let spray = s.brush.shape == .spray, bristle = s.brush.shape == .bristle
+        let solid = brush.flow >= 1
+        let spray = brush.shape == .spray, bristle = brush.shape == .bristle
         paperGrain.withUnsafeBufferPointer { paper in
             for y in r.y0..<r.y1 {
                 let row = mask + y * width
@@ -164,7 +197,7 @@ extension PaintEngine {
                     if c <= 0 { continue }
                     if spray {
                         // Each droplet is an all-or-nothing speck; density falls off outward.
-                        if Float(s.rng.next() >> 40) / Float(1 << 24) > c * flow * 0.06 { continue }
+                        if Float(rng.next() >> 40) / Float(1 << 24) > c * flow * 0.06 { continue }
                         row[x] = 65535
                         continue
                     }
@@ -187,14 +220,11 @@ extension PaintEngine {
                 }
             }
         }
-        s.maskBounds = s.maskBounds.union(r)
-        willChange(s.layer, r)
-        blendMask(s, r)
     }
 
     /// Recomputes layer pixels as "before + colour through mask".
-    private func blendMask(_ s: StrokeState, _ r: IntRect) {
-        guard let entry = transaction else { return }
+    func blendMask(_ s: StrokeState, _ r: IntRect) {
+        guard !r.isEmpty, let entry = transaction else { return }
         let t = Self.tileSize, across = (width + t - 1) / t
         let color = s.color.opaquePixel
         let opacity = UInt32((s.opacity * 65536).rounded())
