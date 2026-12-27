@@ -9,6 +9,8 @@ A drawing app for iPad, with sparkly paint, layers and no ads. It needs iPadOS 1
 
 **How do I zoom or move the page?** Pinch or drag with two fingers.
 
+**How do I get a tall page?** Hold your iPad upright, then tap New doodle. Hold it sideways for a wide page. A drawing keeps its shape when you turn the iPad.
+
 **How do I draw a shape?** Tap Shapes, choose a shape and a line style, then drag on the page. Tapping the page drops a ready-made one.
 
 **How do I move part of a drawing?** Tap Select, circle the part you want, then drag it. Pinch to resize or turn it, and tap Done.

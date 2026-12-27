@@ -16,7 +16,7 @@ struct DoodleDrawerApp: App {
                         if editor.saveProblem == nil { self.editor = nil }
                     }
                 } else {
-                    GalleryView(store: store, open: open)
+                    GalleryView(store: store, create: { editor = EditorModel(store: store, tall: $0) }, open: open)
                 }
             }
             .tint(.purple)
@@ -29,11 +29,7 @@ struct DoodleDrawerApp: App {
         }
     }
 
-    private func open(_ id: UUID?) {
-        guard let id else {
-            editor = EditorModel(store: store)
-            return
-        }
+    private func open(_ id: UUID) {
         Task {
             do { editor = try EditorModel(store: store, loaded: await store.load(id)) }
             catch { problem = "That doodle couldn't be opened. \(error.localizedDescription)" }

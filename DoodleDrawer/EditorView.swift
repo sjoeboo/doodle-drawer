@@ -52,16 +52,18 @@ struct EditorView: View {
     @State private var showLineStyles = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            HStack(spacing: 0) {
-                toolRail
-                CanvasView(model: model)
-                    .overlay(alignment: .top) { hint }
-                    .overlay(alignment: .bottom) { selectionBar }
-                colorRail
+        GeometryReader { g in
+            VStack(spacing: 0) {
+                topBar
+                HStack(spacing: 0) {
+                    toolRail
+                    CanvasView(model: model)
+                        .overlay(alignment: .top) { hint }
+                        .overlay(alignment: .bottom) { selectionBar }
+                    colorRail
+                }
+                optionsBar(isTall: g.size.height > g.size.width)
             }
-            optionsBar
         }
         .background(Color(red: 0.96, green: 0.95, blue: 0.99).ignoresSafeArea())
         // The first swipe from an edge shouldn't leave the app mid-stroke.
@@ -173,45 +175,58 @@ struct EditorView: View {
 
     // MARK: Bottom
 
-    private var optionsBar: some View {
-        HStack(spacing: 14) {
-            if model.tool == .select {
-                Picker("Shape", selection: $model.selectMode) {
-                    Label("Lasso", systemImage: "lasso").tag(SelectMode.lasso)
-                    Label("Box", systemImage: "rectangle.dashed").tag(SelectMode.rectangle)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 220)
-                BarButton("Select all", symbol: "checkmark.rectangle.stack", action: model.selectAll)
-                Text("Circle something, then drag it to move it.")
-                    .font(.system(.callout, design: .rounded)).foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                ForEach(model.tips) { tip in
-                    TipButton(name: tip.name, isOn: model.brush?.id == tip.id) { model.brush = tip }
-                }
-                if model.tool == .shape { shapeOptions }
-                if model.tool == .fill {
-                    TipButton(name: "Plain", isOn: model.fillFinish == nil) { model.fillFinish = nil }
-                    ForEach(Finish.allCases, id: \.self) { finish in
-                        TipButton(name: finish.rawValue.capitalized, isOn: model.fillFinish == finish) { model.fillFinish = finish }
-                    }
-                }
-                Spacer(minLength: 0)
-                if let brush = model.brush {
-                    // Squared, so small sizes get most of the slider's travel.
-                    let range = brush.sizeRange, span = range.upperBound - range.lowerBound
-                    LabeledSlider(title: "Size", low: "circle.fill", high: "circle.fill", lowSize: 6, highSize: 20, value: Binding(
-                        get: { ((model.size - range.lowerBound) / span).squareRoot() },
-                        set: { model.size = range.lowerBound + span * $0 * $0 }))
-                }
-                LabeledSlider(title: model.tool == .blend ? "How blendy" : "How solid", low: model.tool == .blend ? "drop" : "circle.dotted",
-                              high: model.tool == .blend ? "drop.fill" : "circle.fill", lowSize: 16, highSize: 16,
-                              value: Binding(get: { model.opacity }, set: { model.opacity = max($0, 0.03) }))
+    /// One row when the iPad is wide, two when it's tall. The height is the same for
+    /// every tool, so switching tools never resizes the canvas and loses her zoom.
+    private func optionsBar(isTall: Bool) -> some View {
+        // Swapping the layout rather than the views keeps an open popover in place through a turn.
+        let layout = isTall ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            HStack(spacing: 14) { toolOptions }
+                .frame(maxWidth: .infinity, alignment: isTall ? .center : .leading)
+            if model.tool != .select {
+                HStack(spacing: isTall ? 28 : 14) { sliders(maxWidth: isTall ? 320 : 220) }
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 64)
+        .frame(height: isTall ? 116 : 64)
+    }
+
+    @ViewBuilder private var toolOptions: some View {
+        if model.tool == .select {
+            Picker("Shape", selection: $model.selectMode) {
+                Label("Lasso", systemImage: "lasso").tag(SelectMode.lasso)
+                Label("Box", systemImage: "rectangle.dashed").tag(SelectMode.rectangle)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 220)
+            BarButton("Select all", symbol: "checkmark.rectangle.stack", action: model.selectAll)
+            Text("Circle something, then drag it to move it.")
+                .font(.system(.callout, design: .rounded)).foregroundStyle(.secondary)
+        } else {
+            ForEach(model.tips) { tip in
+                TipButton(name: tip.name, isOn: model.brush?.id == tip.id) { model.brush = tip }
+            }
+            if model.tool == .shape { shapeOptions }
+            if model.tool == .fill {
+                TipButton(name: "Plain", isOn: model.fillFinish == nil) { model.fillFinish = nil }
+                ForEach(Finish.allCases, id: \.self) { finish in
+                    TipButton(name: finish.rawValue.capitalized, isOn: model.fillFinish == finish) { model.fillFinish = finish }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func sliders(maxWidth: CGFloat) -> some View {
+        if let brush = model.brush {
+            // Squared, so small sizes get most of the slider's travel.
+            let range = brush.sizeRange, span = range.upperBound - range.lowerBound
+            LabeledSlider(title: "Size", low: "circle.fill", high: "circle.fill", lowSize: 6, highSize: 20, maxWidth: maxWidth, value: Binding(
+                get: { ((model.size - range.lowerBound) / span).squareRoot() },
+                set: { model.size = range.lowerBound + span * $0 * $0 }))
+        }
+        LabeledSlider(title: model.tool == .blend ? "How blendy" : "How solid", low: model.tool == .blend ? "drop" : "circle.dotted",
+                      high: model.tool == .blend ? "drop.fill" : "circle.fill", lowSize: 16, highSize: 16, maxWidth: maxWidth,
+                      value: Binding(get: { model.opacity }, set: { model.opacity = max($0, 0.03) }))
     }
 
     @ViewBuilder private var shapeOptions: some View {
@@ -348,7 +363,7 @@ private struct PickerButton<Icon: View>: View {
 
 private struct LabeledSlider: View {
     let title: String, low: String, high: String
-    let lowSize: CGFloat, highSize: CGFloat
+    let lowSize: CGFloat, highSize: CGFloat, maxWidth: CGFloat
     @Binding var value: Double
 
     var body: some View {
@@ -361,7 +376,7 @@ private struct LabeledSlider: View {
             }
             .foregroundStyle(.purple)
         }
-        .frame(minWidth: 110, maxWidth: 220)
+        .frame(minWidth: 110, maxWidth: maxWidth)
     }
 }
 

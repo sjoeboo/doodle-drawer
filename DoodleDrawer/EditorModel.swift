@@ -22,8 +22,8 @@ enum SelectMode { case lasso, rectangle }
 
 @MainActor @Observable
 final class EditorModel {
-    /// Matches the iPad mini's own screen.
-    static let canvasSize = (width: 2048, height: 1536)
+    /// The iPad mini's own screen, long side and short side.
+    private static let pageSize = (long: 2048, short: 1536)
 
     @ObservationIgnored let engine: PaintEngine
     @ObservationIgnored private let store: DoodleStore
@@ -102,10 +102,11 @@ final class EditorModel {
 
     // MARK: Lifecycle
 
-    init(store: DoodleStore) {
+    init(store: DoodleStore, tall: Bool) {
         self.store = store
         id = UUID()
-        engine = PaintEngine(width: Self.canvasSize.width, height: Self.canvasSize.height)
+        engine = PaintEngine(width: tall ? Self.pageSize.short : Self.pageSize.long,
+                             height: tall ? Self.pageSize.long : Self.pageSize.short)
         mirror()
     }
 
