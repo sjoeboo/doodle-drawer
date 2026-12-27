@@ -61,6 +61,7 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         isAccessibilityElement = true
         accessibilityIdentifier = "canvas"
         accessibilityLabel = "Canvas"
+        accessibilityValue = model.engine.height > model.engine.width ? "Tall page" : "Wide page"
         // Lets VoiceOver users and UI tests touch the canvas directly.
         accessibilityTraits = .allowsDirectInteraction
 
@@ -118,6 +119,12 @@ final class CanvasUIView: UIView, MTKViewDelegate, UIGestureRecognizerDelegate {
         super.layoutSubviews()
         metalView.frame = bounds
         guard bounds.size != lastSize, bounds.width > 0, bounds.height > 0 else { return }
+        // Turning the iPad moves the page under her finger, so finish up rather than streak across it.
+        switch action {
+        case .fill, .pick: finish(cancelled: true)
+        case .stroke, .shape, .outline, .drag: finish(cancelled: false)
+        case nil: break
+        }
         lastSize = bounds.size
         let margin: CGFloat = 10
         zoom = max(0.05, min((bounds.width - margin * 2) / CGFloat(engine.width), (bounds.height - margin * 2) / CGFloat(engine.height)))

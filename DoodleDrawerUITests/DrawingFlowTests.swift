@@ -134,4 +134,70 @@ final class DrawingFlowTests: XCTestCase {
         for _ in 0..<3 { undo.tap() }
         XCTAssertFalse(undo.isEnabled, "each shape should be one undo step")
     }
+
+    private func turn(_ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let tall = orientation.isPortrait
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate { [app] _, _ in
+            let f = app!.windows.firstMatch.frame
+            return (f.height > f.width) == tall
+        }, object: nil)
+        wait(for: [turned], timeout: 15)
+    }
+
+    func testPortraitAndTurning() {
+        turn(.portrait)
+        app.buttons["New doodle"].tap()
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        XCTAssertEqual(canvas.value as? String, "Tall page")
+        XCTAssertGreaterThan(canvas.frame.height, canvas.frame.width)
+
+        // Everything fits, and switching tools never resizes the canvas.
+        let size = canvas.frame.size, window = app.windows.firstMatch.frame
+        for tool in ["Pencil", "Pen", "Marker", "Paint", "Sparkle", "Shapes", "Eraser", "Blend", "Fill", "Select"] {
+            app.buttons[tool].tap()
+            XCTAssertEqual(canvas.frame.size, size, tool)
+            for control in app.buttons.allElementsBoundByIndex + app.sliders.allElementsBoundByIndex {
+                XCTAssertTrue(window.contains(control.frame), "\(tool): \(control.label) runs off the screen")
+            }
+            if ["Paint", "Fill", "Select"].contains(tool) { snap("portrait \(tool)") }
+        }
+
+        app.buttons["Paint"].tap()
+        drag(0.15, 0.2, 0.8, 0.3)
+        app.buttons["Shapes"].tap()
+        app.buttons["Line style"].tap()
+        XCTAssertTrue(app.buttons["Glitter Sparkle line"].waitForExistence(timeout: 5))
+        snap("portrait line styles")
+        app.buttons["Glitter Sparkle line"].tap()
+        drag(0.25, 0.45, 0.75, 0.8)
+        snap("portrait editor")
+
+        // Turning keeps the page and its drawing, and she can carry on.
+        turn(.landscapeLeft)
+        XCTAssertEqual(canvas.value as? String, "Tall page")
+        XCTAssertGreaterThan(canvas.frame.width, canvas.frame.height)
+        app.buttons["Pen"].tap()
+        drag(0.45, 0.4, 0.55, 0.4)
+        snap("tall page in landscape")
+        let undo = app.buttons["Undo"]
+        for _ in 0..<3 {
+            XCTAssertTrue(undo.isEnabled)
+            undo.tap()
+        }
+        XCTAssertFalse(undo.isEnabled)
+        for _ in 0..<3 { app.buttons["Redo"].tap() }
+
+        turn(.portrait)
+        app.buttons["My Doodles"].tap()
+        let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Doodle from'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 15))
+        snap("portrait gallery")
+        saved.tap()
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        XCTAssertEqual(canvas.value as? String, "Tall page")
+        app.buttons["Layers"].tap()
+        XCTAssertTrue(app.buttons["Layer 1"].waitForExistence(timeout: 5))
+        snap("portrait layers")
+    }
 }

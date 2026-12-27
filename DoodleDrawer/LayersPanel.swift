@@ -48,10 +48,10 @@ struct LayersPanel: View {
             Button { model.selectLayer(index) } label: {
                 HStack {
                     Group {
-                        if let image = model.thumbnail(layer) { Image(uiImage: image).resizable() } else { Color.white }
+                        if let image = model.thumbnail(layer) { Image(uiImage: image).resizable().scaledToFit().background(.white) } else { Color.white }
                     }
                     .frame(width: 72, height: 54)
-                    .background(.white)
+                    .background(.black.opacity(0.08))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.black.opacity(0.15)))
                     Text(layer.name).font(.system(.body, design: .rounded, weight: isActive ? .bold : .regular))
